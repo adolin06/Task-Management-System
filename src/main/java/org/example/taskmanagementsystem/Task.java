@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
@@ -16,7 +17,7 @@ public class Task {
     private Long assignedUserId;
     private TaskStatus status;
     private LocalDateTime creationDateTime;
-    private LocalDateTime deadline;
+    private LocalDate deadline;
     private TaskPriority prioprity;
     private String description;
 

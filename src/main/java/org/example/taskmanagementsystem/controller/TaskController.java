@@ -4,13 +4,14 @@ import org.example.taskmanagementsystem.Task;
 import org.example.taskmanagementsystem.service.TaskService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
+@RequestMapping("/tasks")
 public class TaskController {
 
     private final TaskService taskService;
@@ -21,15 +22,34 @@ public class TaskController {
     }
 
     @GetMapping
-    public List<Task> findAllTasks() {
+    public ResponseEntity<List<Task>> findAllTasks() {
         log.info("Calling findAllTasks");
-        return taskService.findAllTasks();
+        return ResponseEntity.ok(taskService.findAllTasks());
     }
 
     @GetMapping("/{id}")
-    public Task findTaskById(@PathVariable Long id) {
+    public ResponseEntity<Task> findTaskById(@PathVariable Long id) {
         log.info("Calling findTaskById");
-        return taskService.getTask(id);
+        return ResponseEntity.ok(taskService.getTask(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<Task> createTask(@RequestBody Task task) {
+        log.info("Calling createTask");
+        return ResponseEntity.status(HttpStatus.CREATED).body(taskService.createTask(task));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Task> updateTask(@PathVariable Long id, @RequestBody Task task) {
+        log.info("Calling updateTask");
+            return ResponseEntity.ok(taskService.updateTask(id, task));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
+        log.info("Calling deleteTask");
+        taskService.deleteTask(id);
+        return ResponseEntity.ok().build();
     }
 
 
