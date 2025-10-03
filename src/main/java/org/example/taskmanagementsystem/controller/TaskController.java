@@ -52,6 +52,12 @@ public class TaskController {
         return ResponseEntity.ok().build();
     }
 
+    @PostMapping("/{id}/start")
+    public ResponseEntity<Task> startTask(@PathVariable Long id) {
+        log.info("Calling startTask");
+        return ResponseEntity.ok(taskService.startTask(id));
+    }
+
 
 
 }

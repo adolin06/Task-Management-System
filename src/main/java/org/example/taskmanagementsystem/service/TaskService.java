@@ -1,47 +1,42 @@
 package org.example.taskmanagementsystem.service;
 
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.Table;
 import org.example.taskmanagementsystem.Task;
-import org.example.taskmanagementsystem.TaskPriority;
 import org.example.taskmanagementsystem.TaskStatus;
+import org.example.taskmanagementsystem.repository.Entity.TaskEntity;
+import org.example.taskmanagementsystem.repository.TaskRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
 
 @Service
 public class TaskService {
+    private final TaskRepository taskRepository;
+    private Logger log = LoggerFactory.getLogger(TaskService.class);
 
-    private final Map<Long, Task> tasks;
-    private AtomicLong counterId;
 
-    public TaskService() {
-        tasks = new HashMap<>();
-        counterId = new AtomicLong(1);
-        tasks.put(1L, new Task(
-                1L,
-                2L,
-                3L,
-                TaskStatus.CREATED,
-                LocalDateTime.now(),
-                LocalDate.now().plusDays(2),
-                TaskPriority.MEDIUM,
-                "Hello World"));
+    public TaskService(TaskRepository taskRepository) {
+        this.taskRepository = taskRepository;
+
     }
 
     public Task getTask(long id) {
-        if(!tasks.containsKey(id)){
-            throw new NoSuchElementException("No task with id " + id);
-        }
-        return tasks.get(id);
+        var taskEntity = taskRepository.findById(id).orElseThrow(
+                ()-> new EntityNotFoundException("Task with id:= " + id + "not found"));
+        return toDomainTask(taskEntity);
     }
 
     public List<Task> findAllTasks() {
-        return tasks.values().stream().toList();
+        List<TaskEntity> tasks = taskRepository.findAll();
+        return tasks.stream().map(this::toDomainTask).toList();
     }
 
     public Task createTask(Task taskToCreate) {
@@ -54,30 +49,31 @@ public class TaskService {
         if(taskToCreate.getCreationDateTime() != null){
             throw new NoSuchElementException("The creation date is set automatically.");
         }
-        if(tasks.containsKey(taskToCreate.getId())){
-            throw new NoSuchElementException("Task with id " + taskToCreate.getId() + " already exists");
-        }
-
-        var taskId = counterId.incrementAndGet();
-        return tasks.put(taskId,new Task(
-                taskId,
+        var taskToSave = new TaskEntity(
+                null,
                 taskToCreate.getCreatorId(),
                 taskToCreate.getAssignedUserId(),
                 TaskStatus.CREATED,
                 LocalDateTime.now(),
                 taskToCreate.getDeadline(),
                 taskToCreate.getPrioprity(),
-                taskToCreate.getDescription()));
+                taskToCreate.getDescription());
+
+        var savedTask = taskRepository.save(taskToSave);
+
+        return toDomainTask(savedTask);
     }
 
     public Task updateTask(Long id, Task taskToUpdate) {
-        if(!tasks.containsKey(id)){
-            throw new NoSuchElementException("No task with id " + id);
+        if(taskToUpdate.getStatus() != null){
+            throw new NoSuchElementException("Status must be empty!");
         }
-        if(taskToUpdate.getStatus() == TaskStatus.DONE){
+        var taskEntity = taskRepository.findById(id).orElseThrow(
+                ()-> new EntityNotFoundException("Task with id:= " + id + "not found"));
+        if(taskEntity.getStatus() == TaskStatus.DONE){
             throw new NoSuchElementException("Task with id " + id + " is already done!");
         }
-        var taskUpdated = new Task(id,
+        var updatedTask = new TaskEntity(id,
                 taskToUpdate.getCreatorId(),
                 taskToUpdate.getAssignedUserId(),
                 TaskStatus.CREATED,
@@ -86,14 +82,46 @@ public class TaskService {
                 taskToUpdate.getPrioprity(),
                 taskToUpdate.getDescription()
                 );
-        tasks.put(id,taskUpdated);
-        return taskUpdated;
+        taskRepository.save(updatedTask);
+        return toDomainTask(updatedTask);
     }
 
     public void deleteTask(Long id) {
-        if(!tasks.containsKey(id)){
-            throw new NoSuchElementException("No task with id " + id);
+        var taskToDelete = taskRepository.findById(id).orElseThrow(
+                ()->new EntityNotFoundException("Task with id:= " + id + "not found"));
+        taskRepository.delete(taskToDelete);
+    }
+
+    private Task toDomainTask(TaskEntity task){
+        return new Task(
+                task.getId(),
+                task.getCreatorId(),
+                task.getAssignedUserId(),
+                task.getStatus(),
+                task.getCreationDateTime(),
+                task.getDeadline(),
+                task.getPrioprity(),
+                task.getDescription()
+        );
+    }
+
+    public Task startTask(Long id) {
+        var taskEntity = taskRepository.findById(id).orElseThrow(
+                ()->new EntityNotFoundException("Task with id:= " + id + " not found"));
+        if(taskEntity.getAssignedUserId() == null){
+            throw new NullPointerException("Assigned user id is empty!");
         }
-        tasks.remove(id);
+        if(checkCountAssignedTask(taskEntity) >= 4){
+            throw new NoSuchElementException("The user has more than 4 assigned tasks");
+        }
+        taskEntity.setStatus(TaskStatus.IN_PROGRESS);
+        return toDomainTask(taskRepository.save(taskEntity));
+    }
+
+    private int checkCountAssignedTask(TaskEntity taskEntity){
+        List<Long> countTask = taskRepository.findCountAssignedTasksByUserId(
+                taskEntity.getAssignedUserId(),TaskStatus.IN_PROGRESS);
+
+        return countTask.size();
     }
 }
