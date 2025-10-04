@@ -38,4 +38,6 @@ public class TaskEntity {
     private TaskPriority prioprity;
     @Column(name = "description")
     private String description;
+    @Column(name = "done_date_time")
+    private LocalDateTime doneDateTime;
 }

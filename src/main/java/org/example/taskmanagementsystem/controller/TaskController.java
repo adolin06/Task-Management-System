@@ -1,5 +1,6 @@
 package org.example.taskmanagementsystem.controller;
 
+import jakarta.validation.Valid;
 import org.example.taskmanagementsystem.Task;
 import org.example.taskmanagementsystem.service.TaskService;
 import org.slf4j.Logger;
@@ -34,13 +35,13 @@ public class TaskController {
     }
 
     @PostMapping
-    public ResponseEntity<Task> createTask(@RequestBody Task task) {
+    public ResponseEntity<Task> createTask(@RequestBody @Valid Task task) {
         log.info("Calling createTask");
         return ResponseEntity.status(HttpStatus.CREATED).body(taskService.createTask(task));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Task> updateTask(@PathVariable Long id, @RequestBody Task task) {
+    public ResponseEntity<Task> updateTask(@PathVariable Long id, @RequestBody @Valid Task task) {
         log.info("Calling updateTask");
             return ResponseEntity.ok(taskService.updateTask(id, task));
     }
@@ -56,6 +57,13 @@ public class TaskController {
     public ResponseEntity<Task> startTask(@PathVariable Long id) {
         log.info("Calling startTask");
         return ResponseEntity.ok(taskService.startTask(id));
+    }
+
+    @PostMapping("/{id}/complete")
+    public ResponseEntity<Void> completeTask(@PathVariable Long id) {
+        log.info("Calling completeTask");
+        taskService.completeTask(id);
+        return ResponseEntity.ok().build();
     }
 
 

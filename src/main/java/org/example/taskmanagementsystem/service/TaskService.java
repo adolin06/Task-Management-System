@@ -1,20 +1,15 @@
 package org.example.taskmanagementsystem.service;
 
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.Table;
 import org.example.taskmanagementsystem.Task;
 import org.example.taskmanagementsystem.TaskStatus;
 import org.example.taskmanagementsystem.repository.Entity.TaskEntity;
 import org.example.taskmanagementsystem.repository.TaskRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 
 @Service
@@ -30,7 +25,7 @@ public class TaskService {
 
     public Task getTask(long id) {
         var taskEntity = taskRepository.findById(id).orElseThrow(
-                ()-> new EntityNotFoundException("Task with id:= " + id + "not found"));
+                ()-> new EntityNotFoundException("Task with id:= " + id + " not found"));
         return toDomainTask(taskEntity);
     }
 
@@ -40,15 +35,7 @@ public class TaskService {
     }
 
     public Task createTask(Task taskToCreate) {
-        if(taskToCreate.getId() != null){
-            throw new NoSuchElementException("Id must be empty!");
-        }
-        if(taskToCreate.getStatus() != null){
-            throw new NoSuchElementException("Status must be empty!");
-        }
-        if(taskToCreate.getCreationDateTime() != null){
-            throw new NoSuchElementException("The creation date is set automatically.");
-        }
+
         var taskToSave = new TaskEntity(
                 null,
                 taskToCreate.getCreatorId(),
@@ -57,7 +44,9 @@ public class TaskService {
                 LocalDateTime.now(),
                 taskToCreate.getDeadline(),
                 taskToCreate.getPrioprity(),
-                taskToCreate.getDescription());
+                taskToCreate.getDescription(),
+                null
+                );
 
         var savedTask = taskRepository.save(taskToSave);
 
@@ -65,11 +54,8 @@ public class TaskService {
     }
 
     public Task updateTask(Long id, Task taskToUpdate) {
-        if(taskToUpdate.getStatus() != null){
-            throw new NoSuchElementException("Status must be empty!");
-        }
         var taskEntity = taskRepository.findById(id).orElseThrow(
-                ()-> new EntityNotFoundException("Task with id:= " + id + "not found"));
+                ()-> new EntityNotFoundException("Task with id:= " + id + " not found"));
         if(taskEntity.getStatus() == TaskStatus.DONE){
             throw new NoSuchElementException("Task with id " + id + " is already done!");
         }
@@ -80,7 +66,8 @@ public class TaskService {
                 LocalDateTime.now(),
                 taskToUpdate.getDeadline(),
                 taskToUpdate.getPrioprity(),
-                taskToUpdate.getDescription()
+                taskToUpdate.getDescription(),
+                null
                 );
         taskRepository.save(updatedTask);
         return toDomainTask(updatedTask);
@@ -88,7 +75,7 @@ public class TaskService {
 
     public void deleteTask(Long id) {
         var taskToDelete = taskRepository.findById(id).orElseThrow(
-                ()->new EntityNotFoundException("Task with id:= " + id + "not found"));
+                ()->new EntityNotFoundException("Task with id:= " + id + " not found"));
         taskRepository.delete(taskToDelete);
     }
 
@@ -101,7 +88,8 @@ public class TaskService {
                 task.getCreationDateTime(),
                 task.getDeadline(),
                 task.getPrioprity(),
-                task.getDescription()
+                task.getDescription(),
+                task.getDoneDateTime()
         );
     }
 
@@ -121,7 +109,18 @@ public class TaskService {
     private int checkCountAssignedTask(TaskEntity taskEntity){
         List<Long> countTask = taskRepository.findCountAssignedTasksByUserId(
                 taskEntity.getAssignedUserId(),TaskStatus.IN_PROGRESS);
-
         return countTask.size();
+    }
+
+    public void completeTask(Long id) {
+        var  taskEntity = taskRepository.findById(id).orElseThrow(
+                ()->new EntityNotFoundException("Task with id:= " + id + " not found"));
+        if(taskEntity.getAssignedUserId() == null){
+            throw new NullPointerException("Assigned user id is empty!");
+        }
+        taskEntity.setDoneDateTime(LocalDateTime.now());
+        taskEntity.setStatus(TaskStatus.DONE);
+        taskRepository.save(taskEntity);
+        log.info("Task with id:= " + id + " has been completed");
     }
 }
